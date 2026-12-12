@@ -997,6 +997,37 @@ class CFGStacksizeComputationTests(TestCase):
 
         self.check_stack_size(test)
 
+    def test_stack_size_computation_except_reraise_finally(self):
+        # When every except clause re-raises, the handler of the finally block
+        # may cover only the cleanup handler of the except block, which
+        # re-raises with the saved exception info and lasti still on the stack.
+        def test(a):  # pragma: no cover
+            try:
+                a()
+            except Exception:
+                a(1)
+                raise
+            finally:
+                a(2)
+
+        self.check_stack_size(test)
+
+    def test_stack_size_computation_nested_except_reraise_continue(self):
+        # The handler of the outer try covers only the cleanup handler of the
+        # inner except block. It used to be entered with two extra items on the
+        # stack, on which FOR_ITER was called after continue.
+        def test(a):  # pragma: no cover
+            for x in a:
+                try:
+                    try:
+                        return x()
+                    except ValueError:
+                        raise
+                except Exception:
+                    continue
+
+        self.check_stack_size(test)
+
     def test_stack_size_with_dead_code(self):
         # Simply demonstrate more directly the previously mentioned issue.
         def test(*args):  # pragma: no cover

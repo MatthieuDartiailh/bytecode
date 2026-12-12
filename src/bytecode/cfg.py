@@ -320,6 +320,7 @@ class _StackSizeComputer:
             # True is used to indicated that push_lasti is True, leading to pushing
             # an extra object on the stack.
 
+        previous: Optional[Instr] = None
         for i, instr in enumerate(self.block):
             # Ignore SetLineno
             if isinstance(instr, (SetLineno)):
@@ -439,6 +440,21 @@ class _StackSizeComputer:
                 else (instr.stack_effect(jump=False), 0)
             )
             self._update_size(*effect)
+
+            # The cleanup handler CPython emits for except and finally blocks
+            # (COPY 3, POP_EXCEPT, RERAISE 1) restores the saved exception info
+            # from a copy and re-raises, leaving the saved exception info, lasti
+            # and the exception for the unwinder to clear. The try block covering
+            # the cleanup handler started below the saved exception info, so they
+            # must not count towards the depth of its handler.
+            if (
+                instr.name == "POP_EXCEPT"
+                and previous is not None
+                and previous.name == "COPY"
+            ):
+                assert isinstance(previous.arg, int)
+                self.minsize = min(self.minsize, self.size - previous.arg)
+            previous = instr
 
             # Instruction is final (return, raise, ...) so any following instruction
             # in the block is dead code.
