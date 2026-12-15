@@ -441,12 +441,13 @@ class _StackSizeComputer:
             )
             self._update_size(*effect)
 
-            # The cleanup handler CPython emits for except and finally blocks
-            # (COPY 3, POP_EXCEPT, RERAISE 1) restores the saved exception info
-            # from a copy and re-raises, leaving the saved exception info, lasti
-            # and the exception for the unwinder to clear. The try block covering
-            # the cleanup handler started below the saved exception info, so they
-            # must not count towards the depth of its handler.
+            # When an exception leaves a handler, CPython copies the saved
+            # exception info right before popping it, then re-raises (COPY 3,
+            # POP_EXCEPT, RERAISE 1). This is the only place where COPY is
+            # directly followed by POP_EXCEPT. The interpreter then clears the
+            # saved exception info and everything above it, so the depth of the
+            # enclosing handler must only count the items below the saved
+            # exception info.
             if (
                 instr.name == "POP_EXCEPT"
                 and previous is not None
