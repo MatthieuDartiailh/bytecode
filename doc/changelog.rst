@@ -3,6 +3,31 @@ ChangeLog
 
 .. towncrier release notes start
 
+0.19.3 (2026-12-15)
+-------------------
+
+Bugfixes
+~~~~~~~~
+
+- Support CellVar/FreeVar in DUAL_ARG_OPCODES (Python 3.13+)
+  
+  - instr: allow FreeVar in DUAL_ARG_OPCODES arg validation and add
+    LOAD_FAST_BORROW_LOAD_FAST_BORROW to DUAL_ARG_OPCODES_SINGLE_OPS;
+    add 3.13 Intrinsic2Op.INTRINSIC_SET_TYPEPARAM_DEFAULT.
+  - flags: account for FreeVar in DUAL_ARG_OPCODES flag inference.
+  - concrete: prepare local/cell/free indices upfront in
+    _ConvertBytecodeToConcrete so DUAL_ARG_OPCODES with CellVar/FreeVar
+    resolve cleanly without polluting varnames, and split into valid
+    single-arg opcodes when indices exceed 15. (#221)
+- When an exception leaves a handler, CPython copies the saved exception info right before
+  popping it, then re-raises (``COPY 3``, ``POP_EXCEPT``, ``RERAISE 1``), and the interpreter
+  clears the saved exception info and everything above it. The stack depth of an exception
+  table entry covering this code now only counts the items below the saved exception info, as
+  CPython does. Before, its handler ran with two extra items on the stack: round-tripped code
+  needed a larger stack, and could raise ``TypeError`` or crash, for example with ``continue``
+  in that handler. (#223)
+
+
 0.19.2 (2026-11-17)
 -------------------
 
