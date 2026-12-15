@@ -320,6 +320,7 @@ class _StackSizeComputer:
             # True is used to indicated that push_lasti is True, leading to pushing
             # an extra object on the stack.
 
+        previous: Optional[Instr] = None
         for i, instr in enumerate(self.block):
             # Ignore SetLineno
             if isinstance(instr, (SetLineno)):
@@ -439,6 +440,22 @@ class _StackSizeComputer:
                 else (instr.stack_effect(jump=False), 0)
             )
             self._update_size(*effect)
+
+            # When an exception leaves a handler, CPython copies the saved
+            # exception info right before popping it, then re-raises (COPY 3,
+            # POP_EXCEPT, RERAISE 1). This is the only place where COPY is
+            # directly followed by POP_EXCEPT. The interpreter then clears the
+            # saved exception info and everything above it, so the depth of the
+            # enclosing handler must only count the items below the saved
+            # exception info.
+            if (
+                instr.name == "POP_EXCEPT"
+                and previous is not None
+                and previous.name == "COPY"
+            ):
+                assert isinstance(previous.arg, int)
+                self.minsize = min(self.minsize, self.size - previous.arg)
+            previous = instr
 
             # Instruction is final (return, raise, ...) so any following instruction
             # in the block is dead code.

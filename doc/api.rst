@@ -955,6 +955,13 @@ ControlFlowGraph
       usage for a TryBegin/TryEnd pair than can be done with the final bytecode
       form.
 
+      When an exception leaves a handler, CPython copies the saved exception info
+      right before popping it, then re-raises (``COPY 3``, ``POP_EXCEPT``,
+      ``RERAISE 1``). This is the only place where ``COPY`` is directly followed
+      by ``POP_EXCEPT``. Since the interpreter then clears the saved exception
+      info and everything above it, the stack depth of an exception table entry
+      covering this code only counts the items below the saved exception info.
+
    .. method:: update_flags(is_async: bool = None)
 
       Update the object flags by calling :py:func:infer_flags on itself.

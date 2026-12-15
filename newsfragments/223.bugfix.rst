@@ -1,0 +1,7 @@
+When an exception leaves a handler, CPython copies the saved exception info right before
+popping it, then re-raises (``COPY 3``, ``POP_EXCEPT``, ``RERAISE 1``), and the interpreter
+clears the saved exception info and everything above it. The stack depth of an exception
+table entry covering this code now only counts the items below the saved exception info, as
+CPython does. Before, its handler ran with two extra items on the stack: round-tripped code
+needed a larger stack, and could raise ``TypeError`` or crash, for example with ``continue``
+in that handler.
