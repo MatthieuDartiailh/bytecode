@@ -72,6 +72,11 @@ def format_bytecode(
         return line
 
     def format_instr(instr, labels=None):
+        nonlocal cur_lineno
+        if instr.lineno is not None and instr.lineno is not UNSET:
+            cur_lineno = instr.lineno
+        if isinstance(instr, SetLineno):
+            return f"SetLineno {instr.lineno}"
         text = instr.name
         arg = instr._arg
         if arg is not UNSET:
@@ -127,8 +132,6 @@ def format_bytecode(
         offset = 0
         for c_instr in bytecode:
             fields = []
-            if c_instr.lineno is not None:
-                cur_lineno = c_instr.lineno
             if lineno:
                 fields.append(format_instr(c_instr))
                 line = "".join(fields)
@@ -171,8 +174,6 @@ def format_bytecode(
                 indent = indent[:-2]
                 line = indent + format_line(index, format_try_end(instr))
             else:
-                if instr.lineno is not None:
-                    cur_lineno = instr.lineno
                 line = format_instr(instr, labels)
                 line = indent + format_line(index, line)
             buffer.write(line + "\n")
@@ -199,8 +200,6 @@ def format_bytecode(
                 else:
                     if isinstance(instr, Instr):
                         seen_instr = True
-                    if instr.lineno is not None:
-                        cur_lineno = instr.lineno
                     line = format_instr(instr, cfg_labels)
                     line = indent + format_line(index, line)
                 buffer.write(line + "\n")

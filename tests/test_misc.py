@@ -179,6 +179,22 @@ label_instr14:
     """
         self.check_dump_bytecode(code, expected[1:].rstrip(" "), lineno=True)
 
+    def test_set_lineno(self):
+        code = Bytecode([bytecode.SetLineno(42), Instr("NOP")])
+        self.check_dump_bytecode(code, "    SetLineno 42\n    NOP\n\n")
+
+        cfg = ControlFlowGraph()
+        cfg[0].extend(code)
+        self.check_dump_bytecode(cfg, "block1:\n    SetLineno 42\n    NOP\n\n")
+
+    def test_concrete_set_lineno(self):
+        code = bytecode.ConcreteBytecode(
+            [bytecode.SetLineno(42), bytecode.ConcreteInstr("NOP")]
+        )
+        self.check_dump_bytecode(
+            code, "L. 42   0: SetLineno 42\n        0: NOP\n", lineno=True
+        )
+
     def test_bytecode_broken_label(self):
         label = Label()
         code = Bytecode([Instr("JUMP_FORWARD", label)])
