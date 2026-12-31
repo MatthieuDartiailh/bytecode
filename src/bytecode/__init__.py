@@ -60,7 +60,7 @@ def format_bytecode(
     try_begins: List[TryBegin] = []
 
     def format_line(index, line):
-        nonlocal cur_lineno, prev_lineno
+        nonlocal prev_lineno
         if lineno:
             if cur_lineno != prev_lineno:
                 line = "L.% 3s % 3s: %s" % (cur_lineno, index, line)
@@ -71,7 +71,11 @@ def format_bytecode(
             line = line
         return line
 
-    def format_instr(instr, labels=None):
+    def format_instr(instr, cur_lineno, labels=None):
+        if instr.lineno is not None and instr.lineno is not UNSET:
+            cur_lineno = instr.lineno
+        if isinstance(instr, SetLineno):
+            return f"SetLineno {instr.lineno}", cur_lineno
         text = instr.name
         arg = instr._arg
         if arg is not UNSET:
@@ -88,7 +92,7 @@ def format_bytecode(
             else:
                 arg = repr(arg)
             text = "%s %s" % (text, arg)
-        return text
+        return text, cur_lineno
 
     def format_try_begin(instr: TryBegin, labels: dict) -> str:
         if isinstance(instr.target, Label):
@@ -126,16 +130,11 @@ def format_bytecode(
     if isinstance(bytecode, ConcreteBytecode):
         offset = 0
         for c_instr in bytecode:
-            fields = []
-            if c_instr.lineno is not None:
-                cur_lineno = c_instr.lineno
+            line, cur_lineno = format_instr(c_instr, cur_lineno)
             if lineno:
-                fields.append(format_instr(c_instr))
-                line = "".join(fields)
                 line = format_line(offset, line)
             else:
-                fields.append("% 3s    %s" % (offset, format_instr(c_instr)))
-                line = "".join(fields)
+                line = "% 3s    %s" % (offset, line)
             buffer.write(line + "\n")
 
             if isinstance(c_instr, ConcreteInstr):
@@ -171,9 +170,7 @@ def format_bytecode(
                 indent = indent[:-2]
                 line = indent + format_line(index, format_try_end(instr))
             else:
-                if instr.lineno is not None:
-                    cur_lineno = instr.lineno
-                line = format_instr(instr, labels)
+                line, cur_lineno = format_instr(instr, cur_lineno, labels)
                 line = indent + format_line(index, line)
             buffer.write(line + "\n")
         buffer.write("\n")
@@ -199,9 +196,7 @@ def format_bytecode(
                 else:
                     if isinstance(instr, Instr):
                         seen_instr = True
-                    if instr.lineno is not None:
-                        cur_lineno = instr.lineno
-                    line = format_instr(instr, cfg_labels)
+                    line, cur_lineno = format_instr(instr, cur_lineno, cfg_labels)
                     line = indent + format_line(index, line)
                 buffer.write(line + "\n")
             if block.next_block is not None:

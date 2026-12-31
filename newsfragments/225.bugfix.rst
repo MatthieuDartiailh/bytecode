@@ -1,0 +1,3 @@
+Fix ``format_bytecode`` and ``dump_bytecode`` raising ``AttributeError`` on
+``SetLineno`` and preserve the current line number for instructions without
+an explicit line number.
